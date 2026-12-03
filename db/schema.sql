@@ -1,0 +1,15 @@
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  email TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL DEFAULT '',
+  password_hash TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS collections (
+  user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  card_id TEXT NOT NULL,
+  count INTEGER NOT NULL DEFAULT 0 CHECK (count >= 0),
+  storage_note TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (user_id, card_id)
+);

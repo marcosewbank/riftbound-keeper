@@ -1,0 +1,35 @@
+{
+  "name": "riftbound-keeper",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "seed": "tsx scripts/seed-catalog.ts",
+    "hashes": "tsx scripts/recompute-hashes.ts",
+    "check": "tsx scripts/self-check.ts",
+    "db:migrate": "tsx scripts/migrate.ts"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "next": "16.5.0",
+    "next-auth": "^5.0.0-beta.32",
+    "pg": "^8.23.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/node": "^20",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.0",
+    "sharp": "^0.35.6",
+    "tsx": "^4.23.15",
+    "typescript": "^5"
+  }
+}
