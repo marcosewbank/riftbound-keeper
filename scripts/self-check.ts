@@ -1,5 +1,5 @@
 import { DHASH_BITS, dHashFromRgba, hammingHex } from "../src/lib/dhash";
-import { clampCrop, mapCoverCrop } from "../src/lib/frame";
+import { clampCrop, mapContainCrop, mapCoverCrop } from "../src/lib/frame";
 import { isClearMatch, rankByHash } from "../src/lib/match";
 import { parseBackup } from "../src/lib/backup";
 import type { Card } from "../src/lib/types";
@@ -34,6 +34,34 @@ export function assertDHashSamples(): void {
   }
   if (clampCrop({ x: -10, y: 0, width: 30, height: 20 }, 100, 100)?.width !== 20) {
     throw new Error("Crop clamp failed");
+  }
+
+  const letterboxed = mapContainCrop(
+    { width: 1600, height: 900 },
+    { left: 0, top: 0, width: 400, height: 180 },
+    { left: 90, top: 20, width: 80, height: 112 },
+  );
+  if (!letterboxed || letterboxed.x !== 250 || letterboxed.y !== 100 || letterboxed.width !== 400 || letterboxed.height !== 560) {
+    throw new Error(`Contain crop missed the card inside the guide: ${JSON.stringify(letterboxed)}`);
+  }
+  const covered = mapCoverCrop(
+    { width: 1600, height: 900 },
+    { left: 0, top: 0, width: 400, height: 180 },
+    { left: 90, top: 20, width: 80, height: 112 },
+  );
+  if (covered && letterboxed.x === covered.x && letterboxed.y === covered.y) {
+    throw new Error("Contain and cover must disagree when the stage is wider than the camera");
+  }
+  const fitted = mapContainCrop(
+    { width: 1600, height: 900 },
+    { left: 10, top: 30, width: 320, height: 180 },
+    { left: 50, top: 48, width: 80, height: 112 },
+  );
+  if (!fitted || fitted.x !== 200 || fitted.y !== 90 || fitted.width !== 400 || fitted.height !== 560) {
+    throw new Error(`Matched-aspect crop was not a uniform slice: ${JSON.stringify(fitted)}`);
+  }
+  if (Math.abs(fitted.width / fitted.height - 80 / 112) > 0.001) {
+    throw new Error("Crop aspect drifted from the guide");
   }
 
   const base = {
