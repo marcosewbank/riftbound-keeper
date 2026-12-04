@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import { addCollectionCopies } from "@/app/actions/collection";
 import { CardImage } from "@/components/CardImage";
 import { CountStepper } from "@/components/CountStepper";
+import { SelectedCardHeading } from "@/components/SelectedCardHeading";
 import { cards, hashedCardCount } from "@/lib/catalog";
 import { dHashFromRgba } from "@/lib/dhash";
 import { mapCoverCrop, type Box } from "@/lib/frame";
@@ -295,7 +296,15 @@ export function ScanScreen() {
         {preview ? (
           <div className="scan-sheet">
             <div className="sheet-head">
-              <p>{selected ? selected.card.name : "Pick the card"}</p>
+              {selected ? (
+                <SelectedCardHeading
+                  name={selected.card.name}
+                  image={selected.card.image}
+                  landscape={selected.card.orientation === "landscape"}
+                />
+              ) : (
+                <p>Pick the card</p>
+              )}
               <button type="button" className="sheet-close" onClick={closePanel} aria-label="Close without saving">
                 ×
               </button>

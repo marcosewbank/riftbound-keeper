@@ -208,6 +208,129 @@ h1, h2, .display {
   border-radius: 999px;
 }
 
+.selected-card {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.selected-card .art {
+  width: 2.45rem;
+  flex: none;
+  border-radius: 0.35rem;
+}
+
+.selected-card p {
+  margin: 0;
+  min-width: 0;
+}
+
+.filter-block { margin-top: 0.35rem; }
+
+.filter-label {
+  margin: 0.55rem 0 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.color-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-right: 0.35rem;
+  border-radius: 50%;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.gallery {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.95rem 0.75rem;
+  list-style: none;
+  margin: 0.9rem 0 0;
+  padding: 0.45rem 0.35rem 0 0;
+}
+
+.gallery-tile { position: relative; }
+
+.gallery-tile.open { z-index: 6; }
+
+.gallery-hit {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  position: relative;
+  border-radius: 0.55rem;
+}
+
+.gallery-hit .art {
+  border-radius: 0.55rem;
+  box-shadow: 0 8px 18px rgba(18, 14, 11, 0.18);
+}
+
+.qty-badge {
+  position: absolute;
+  z-index: 2;
+  top: -0.45rem;
+  right: -0.4rem;
+  min-width: 1.7rem;
+  height: 1.7rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: #2f6fed;
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 700;
+  box-shadow: 0 4px 10px rgba(18, 14, 11, 0.28);
+  pointer-events: none;
+}
+
+.qty-pop {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: 0.4rem;
+  transform: translateX(-50%);
+  width: min(16rem, 72vw);
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.6rem;
+  background: rgba(255, 250, 243, 0.98);
+  border-radius: 0.8rem;
+  box-shadow: 0 12px 28px rgba(18, 14, 11, 0.28);
+}
+
+.qty-pop-head {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.qty-pop-head p {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 650;
+}
+
+.qty-pop .sheet-close { width: 2rem; height: 2rem; flex: none; }
+
+.qty-pop .stepper { grid-template-columns: 2.2rem 1fr 2.2rem; gap: 0.3rem; }
+
+.qty-pop .stepper button, .qty-pop .stepper input { min-height: 2.2rem; }
+
+.qty-pop .muted { font-size: 0.78rem; }
+
 .count-pill, .add-dot {
   min-width: 2rem;
   min-height: 2rem;

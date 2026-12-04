@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { addCollectionCopies } from "@/app/actions/collection";
 import { CardImage } from "@/components/CardImage";
 import { CountStepper } from "@/components/CountStepper";
+import { SelectedCardHeading } from "@/components/SelectedCardHeading";
 import { PageHeader } from "@/components/PageHeader";
 import { cards } from "@/lib/catalog";
 import { MAX_ADD } from "@/lib/backup";
@@ -63,7 +64,11 @@ export function AddCardScreen() {
         {selected ? (
           <div className="stack confirm-card">
             <div className="sheet-head">
-              <p>{selected.name}</p>
+              <SelectedCardHeading
+                name={selected.name}
+                image={selected.image}
+                landscape={selected.orientation === "landscape"}
+              />
               <button type="button" className="sheet-close" onClick={clearPick} aria-label="Close without saving">
                 ×
               </button>

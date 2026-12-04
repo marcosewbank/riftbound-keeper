@@ -3,6 +3,7 @@ import { clampCrop, mapContainCrop, mapCoverCrop } from "../src/lib/frame";
 import { resizeCardGuide } from "../src/lib/guide";
 import { isClearMatch, rankByHash } from "../src/lib/match";
 import { parseBackup } from "../src/lib/backup";
+import { cardMatchesFilters } from "../src/lib/collection-filters";
 import type { Card } from "../src/lib/types";
 
 export function assertDHashSamples(): void {
@@ -138,6 +139,22 @@ export function assertDHashSamples(): void {
     rejected = true;
   }
   if (!rejected) throw new Error("Foreign backup files should be rejected");
+
+  const fury: Card = { ...base, id: "fury", name: "Smite", hash: null, domains: ["Fury"], might: "2", rarity: "Common", set: { id: "UNL", name: "Unleashed" } };
+  const both: Card = { ...base, id: "both", name: "Twin", hash: null, domains: ["Fury", "Calm"], might: "5", rarity: "Rare", set: { id: "OGN", name: "Origins" } };
+  const spell: Card = { ...base, id: "spell", name: "Quiet", hash: null, subtitle: "Smite", domains: ["Mind"], might: null, rarity: "Uncommon" };
+  const open = { name: "", setId: "all", rarity: "all", colors: [] as string[], might: "all" };
+  if (!cardMatchesFilters(fury, open) || !cardMatchesFilters(spell, open)) throw new Error("An open gallery should keep every owned card");
+  if (cardMatchesFilters(spell, { ...open, name: "smit" })) throw new Error("Name search should ignore the subtitle");
+  if (!cardMatchesFilters(fury, { ...open, name: "smi" })) throw new Error("Name search should match the card name");
+  if (!cardMatchesFilters(fury, { ...open, colors: ["Fury", "Calm"] }) || !cardMatchesFilters(both, { ...open, colors: ["Fury", "Calm"] })) {
+    throw new Error("Several colors should match a card that has any of them");
+  }
+  if (cardMatchesFilters(spell, { ...open, colors: ["Fury", "Calm"] })) throw new Error("A Mind card should stay out of a Fury and Calm filter");
+  if (cardMatchesFilters(spell, { ...open, might: "2" }) || !cardMatchesFilters(fury, { ...open, might: "2" })) {
+    throw new Error("Might filter should match that number only");
+  }
+  if (cardMatchesFilters(fury, { ...open, setId: "OGN", rarity: "Rare" })) throw new Error("Set and rarity should both have to match");
 }
 
 if (process.argv[1]?.includes("self-check")) {
