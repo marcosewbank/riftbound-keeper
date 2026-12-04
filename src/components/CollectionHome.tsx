@@ -366,7 +366,6 @@ export function CollectionHome() {
                           max={MAX_COUNT}
                           onChange={(next) => void changeCount(entry, next)}
                         />
-                        <p className="muted">Set to 0 if you sold it.</p>
                       </div>
                     ) : null}
                   </li>
