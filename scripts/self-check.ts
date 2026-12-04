@@ -1,5 +1,6 @@
 import { DHASH_BITS, dHashFromRgba, hammingHex } from "../src/lib/dhash";
 import { clampCrop, mapContainCrop, mapCoverCrop } from "../src/lib/frame";
+import { resizeCardGuide } from "../src/lib/guide";
 import { isClearMatch, rankByHash } from "../src/lib/match";
 import { parseBackup } from "../src/lib/backup";
 import type { Card } from "../src/lib/types";
@@ -62,6 +63,26 @@ export function assertDHashSamples(): void {
   }
   if (Math.abs(fitted.width / fitted.height - 80 / 112) > 0.001) {
     throw new Error("Crop aspect drifted from the guide");
+  }
+
+  const aspect = 744 / 1039;
+  const bounds = { width: 400, height: 700 };
+  const start = { left: 80, top: 120, width: 200, height: 200 / aspect };
+  const moved = resizeCardGuide(start, 30, 40, "move", aspect, bounds);
+  if (moved.left !== 110 || moved.top !== 160 || moved.width !== start.width) {
+    throw new Error(`Guide move failed ${JSON.stringify(moved)}`);
+  }
+  const grown = resizeCardGuide(start, 40, 0, "se", aspect, bounds);
+  if (Math.abs(grown.width / grown.height - aspect) > 0.001 || grown.left !== start.left || grown.top !== start.top) {
+    throw new Error(`Guide corner resize lost the card shape ${JSON.stringify(grown)}`);
+  }
+  const edge = resizeCardGuide(start, 24, 0, "e", aspect, bounds);
+  if (Math.abs(edge.width / edge.height - aspect) > 0.001 || edge.left !== start.left) {
+    throw new Error(`Guide edge resize lost the card shape ${JSON.stringify(edge)}`);
+  }
+  const blocked = resizeCardGuide(start, -500, -500, "move", aspect, bounds);
+  if (blocked.left !== 0 || blocked.top !== 0) {
+    throw new Error(`Guide should stay on the camera ${JSON.stringify(blocked)}`);
   }
 
   const base = {

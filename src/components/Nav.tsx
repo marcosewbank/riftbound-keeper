@@ -20,6 +20,20 @@ export function Nav() {
       {tabs.map((tab) => {
         const current = tab.href === "/" ? pathname === "/" : pathname.startsWith(tab.href);
         const Icon = tab.icon;
+        if (tab.href === "/scan" && current) {
+          return (
+            <button
+              key={tab.href}
+              type="button"
+              className={tab.className}
+              aria-current="page"
+              aria-label="Capture card"
+              onClick={() => window.dispatchEvent(new Event("riftbound-capture"))}
+            >
+              <Icon />
+            </button>
+          );
+        }
         return (
           <Link key={tab.href} href={tab.href} className={tab.className} aria-current={current ? "page" : undefined} aria-label={tab.label}>
             <Icon />

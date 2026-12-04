@@ -1,36 +1,50 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { addCollectionCopies } from "@/app/actions/collection";
 import { CardImage } from "@/components/CardImage";
 import { CountStepper } from "@/components/CountStepper";
 import { cards, hashedCardCount } from "@/lib/catalog";
 import { dHashFromRgba } from "@/lib/dhash";
 import { mapCoverCrop, type Box } from "@/lib/frame";
+import { defaultGuide, resizeCardGuide, type GuideHandle, type GuideRect } from "@/lib/guide";
 import { CANDIDATE_COUNT, closenessLabel, rankByHash, type RankedCard } from "@/lib/match";
 import { MAX_ADD } from "@/lib/backup";
 
-const GUIDE_KEY = "riftbound-keeper-guide-scale";
+const GUIDE_KEY = "riftbound-keeper-guide";
+const PORTRAIT_ASPECT = 744 / 1039;
+const LANDSCAPE_ASPECT = 1039 / 744;
+const HANDLES: GuideHandle[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
 
-function clampGuide(value: number): number {
-  if (!Number.isFinite(value)) return 1;
-  return Math.min(1, Math.max(0.4, value));
+type SavedGuide = { x: number; y: number; w: number };
+type SavedGuides = { portrait?: SavedGuide; landscape?: SavedGuide };
+
+function readGuides(): SavedGuides {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(GUIDE_KEY) ?? "") as SavedGuides;
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
 }
 
-function readGuideScale(): number {
+function writeGuides(next: SavedGuides) {
   try {
-    return clampGuide(Number(localStorage.getItem(GUIDE_KEY)));
+    localStorage.setItem(GUIDE_KEY, JSON.stringify(next));
   } catch {
-    return 1;
+    // The frame still stays where he put it for this visit.
   }
 }
 
 export function ScanScreen() {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
+  const guideRef = useRef<GuideRect | null>(null);
+  const dragging = useRef(false);
   const [landscape, setLandscape] = useState(false);
-  const [guideScale, setGuideScale] = useState(1);
+  const [guide, setGuide] = useState<GuideRect | null>(null);
   const [cameraError, setCameraError] = useState("");
   const [ready, setReady] = useState(false);
   const [working, setWorking] = useState(false);
@@ -43,8 +57,37 @@ export function ScanScreen() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    setGuideScale(readGuideScale());
-  }, []);
+    const stage = stageRef.current;
+    if (!stage) return;
+    const place = () => {
+      if (dragging.current) return;
+      const bounds = { width: stage.clientWidth, height: stage.clientHeight };
+      if (bounds.width < 2 || bounds.height < 2) return;
+      const aspect = landscape ? LANDSCAPE_ASPECT : PORTRAIT_ASPECT;
+      const saved = landscape ? readGuides().landscape : readGuides().portrait;
+      const next = saved
+        ? resizeCardGuide(
+            {
+              left: saved.x * bounds.width,
+              top: saved.y * bounds.height,
+              width: saved.w * bounds.width,
+              height: (saved.w * bounds.width) / aspect,
+            },
+            0,
+            0,
+            "e",
+            aspect,
+            bounds,
+          )
+        : defaultGuide(bounds, aspect);
+      guideRef.current = next;
+      setGuide(next);
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, [landscape]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -83,14 +126,46 @@ export function ScanScreen() {
     };
   }, []);
 
-  function rememberGuide(next: number) {
-    const scale = clampGuide(next);
-    setGuideScale(scale);
-    try {
-      localStorage.setItem(GUIDE_KEY, String(scale));
-    } catch {
-      // The frame still changes for this visit when storage is blocked.
-    }
+  function rememberGuide(next: GuideRect) {
+    const stage = stageRef.current;
+    if (!stage || stage.clientWidth < 2 || stage.clientHeight < 2) return;
+    const saved = readGuides();
+    const norm = { x: next.left / stage.clientWidth, y: next.top / stage.clientHeight, w: next.width / stage.clientWidth };
+    writeGuides(landscape ? { ...saved, landscape: norm } : { ...saved, portrait: norm });
+  }
+
+  function dragGuide(event: ReactPointerEvent<HTMLElement>, handle: GuideHandle) {
+    const stage = stageRef.current;
+    const current = guideRef.current;
+    if (!stage || !current) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const bounds = { width: stage.clientWidth, height: stage.clientHeight };
+    const aspect = landscape ? LANDSCAPE_ASPECT : PORTRAIT_ASPECT;
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const start = current;
+    const target = event.currentTarget;
+    dragging.current = true;
+    target.setPointerCapture(event.pointerId);
+    const move = (ev: PointerEvent) => {
+      const next = resizeCardGuide(start, ev.clientX - startX, ev.clientY - startY, handle, aspect, bounds);
+      guideRef.current = next;
+      setGuide(next);
+    };
+    const end = (ev: PointerEvent) => {
+      dragging.current = false;
+      const next = resizeCardGuide(start, ev.clientX - startX, ev.clientY - startY, handle, aspect, bounds);
+      guideRef.current = next;
+      setGuide(next);
+      rememberGuide(next);
+      target.removeEventListener("pointermove", move);
+      target.removeEventListener("pointerup", end);
+      target.removeEventListener("pointercancel", end);
+    };
+    target.addEventListener("pointermove", move);
+    target.addEventListener("pointerup", end);
+    target.addEventListener("pointercancel", end);
   }
 
   function closePanel() {
@@ -105,7 +180,7 @@ export function ScanScreen() {
   async function capture() {
     const video = videoRef.current;
     const frame = frameRef.current;
-    if (!video || !frame) return;
+    if (!video || !frame || !ready || working) return;
     setWorking(true);
     setError("");
     setNotice("");
@@ -158,27 +233,55 @@ export function ScanScreen() {
     closePanel();
   }
 
+  const captureRef = useRef(capture);
+  captureRef.current = capture;
+  useEffect(() => {
+    const onCapture = () => {
+      void captureRef.current();
+    };
+    window.addEventListener("riftbound-capture", onCapture);
+    return () => window.removeEventListener("riftbound-capture", onCapture);
+  }, []);
+
   const selected = candidates.find((item) => item.card.id === selectedId) ?? null;
   const hashed = hashedCardCount();
 
   return (
     <div className="scan">
-      <div className="stage">
+      <div className="stage" ref={stageRef}>
         <video ref={videoRef} playsInline muted autoPlay />
-        <div
-          ref={frameRef}
-          className={landscape ? "frame landscape" : "frame"}
-          style={{ "--guide-scale": String(guideScale) } as CSSProperties}
-          aria-hidden="true"
-        >
-          <span />
-          <span />
-          <span />
-          <span />
-        </div>
+        {guide ? (
+          <div
+            ref={frameRef}
+            className="frame"
+            style={{ left: guide.left, top: guide.top, width: guide.width, height: guide.height }}
+            onPointerDown={(event) => dragGuide(event, "move")}
+          >
+            <span />
+            <span />
+            <span />
+            <span />
+            {HANDLES.map((handle) => (
+              <button
+                key={handle}
+                type="button"
+                className={`frame-handle ${handle}`}
+                aria-label={`Resize ${handle}`}
+                onPointerDown={(event) => dragGuide(event, handle)}
+              />
+            ))}
+          </div>
+        ) : null}
       </div>
       <div className="scan-top">
-        <button type="button" className="button scan-chip" onClick={() => setLandscape((value) => !value)}>
+        <button
+          type="button"
+          className="button scan-chip"
+          onClick={() => {
+            if (guide) rememberGuide(guide);
+            setLandscape((value) => !value);
+          }}
+        >
           {landscape ? "Upright card" : "Battlefield"}
         </button>
         <p className="scan-count">{hashed} of {cards.length} prints have a fingerprint</p>
@@ -188,11 +291,7 @@ export function ScanScreen() {
           <p className="error scan-note">
             {cameraError} <Link href="/catalog">Open the catalog</Link>
           </p>
-        ) : (
-          <button type="button" className="shutter" onClick={() => void capture()} disabled={!ready || working} aria-label="Capture card">
-            {working ? "…" : ""}
-          </button>
-        )}
+        ) : null}
         {preview ? (
           <div className="scan-sheet">
             <div className="sheet-head">
@@ -230,20 +329,9 @@ export function ScanScreen() {
           </div>
         ) : !cameraError ? (
           <>
-            <label className="guide-size">
-              Frame
-              <input
-                type="range"
-                min={40}
-                max={100}
-                value={Math.round(guideScale * 100)}
-                aria-label="Card guide size"
-                onChange={(event) => rememberGuide(Number(event.target.value) / 100)}
-              />
-            </label>
             {error ? <p className="error scan-note">{error}</p> : null}
             <p className="scan-note">
-              {notice || "Size the frame, then slide a card through it. A photo asks you to confirm before it is saved."}
+              {notice || "Drag the frame, or its edges, until the card fits. The blue button takes the photo."}
             </p>
           </>
         ) : null}
