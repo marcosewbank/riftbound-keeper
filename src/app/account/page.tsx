@@ -4,6 +4,8 @@ import { PageHeader } from "@/components/PageHeader";
 
 export const metadata = { title: "Account" };
 
+export const instant = false;
+
 export default async function Page() {
   const session = await auth();
   const name = session?.user?.name?.trim() ?? "";
