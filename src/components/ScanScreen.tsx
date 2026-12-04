@@ -7,13 +7,12 @@ import { CardImage } from "@/components/CardImage";
 import { CountStepper } from "@/components/CountStepper";
 import { cards, hashedCardCount } from "@/lib/catalog";
 import { dHashFromRgba } from "@/lib/dhash";
-import { mapContainCrop, type Box } from "@/lib/frame";
+import { mapCoverCrop, type Box } from "@/lib/frame";
 import { CANDIDATE_COUNT, closenessLabel, isClearMatch, rankByHash, type RankedCard } from "@/lib/match";
 import { MAX_ADD } from "@/lib/backup";
 
 export function ScanScreen() {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const stageRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const [landscape, setLandscape] = useState(false);
   const [cameraError, setCameraError] = useState("");
@@ -29,12 +28,7 @@ export function ScanScreen() {
 
   useEffect(() => {
     const video = videoRef.current;
-    const stage = stageRef.current;
     let stream: MediaStream | null = null;
-    const fitStage = () => {
-      if (!video || !stage || video.videoWidth < 2 || video.videoHeight < 2) return;
-      stage.style.aspectRatio = `${video.videoWidth} / ${video.videoHeight}`;
-    };
     if (!video || !navigator.mediaDevices?.getUserMedia || !window.isSecureContext) {
       const message = !window.isSecureContext
         ? "The camera needs HTTPS, or localhost. The catalog still works."
@@ -55,22 +49,16 @@ export function ScanScreen() {
         }
         stream = next;
         video.srcObject = next;
-        video.addEventListener("loadedmetadata", fitStage);
-        video.addEventListener("resize", fitStage);
         return video.play();
       })
       .then(() => {
-        if (cancelled) return;
-        fitStage();
-        setReady(true);
+        if (!cancelled) setReady(true);
       })
       .catch(() => {
         if (!cancelled) setCameraError("Camera permission was blocked. You can still add cards from the catalog.");
       });
     return () => {
       cancelled = true;
-      video.removeEventListener("loadedmetadata", fitStage);
-      video.removeEventListener("resize", fitStage);
       stream?.getTracks().forEach((track) => track.stop());
     };
   }, []);
@@ -92,7 +80,7 @@ export function ScanScreen() {
     setWorking(true);
     setError("");
     setMessage("");
-    const crop = mapContainCrop(
+    const crop = mapCoverCrop(
       { width: video.videoWidth, height: video.videoHeight },
       boxOf(video),
       boxOf(frame),
@@ -145,7 +133,7 @@ export function ScanScreen() {
 
   return (
     <div className="scan">
-      <div className="stage" ref={stageRef}>
+      <div className="stage">
         <video ref={videoRef} playsInline muted autoPlay />
         <div ref={frameRef} className={landscape ? "frame landscape" : "frame"} aria-hidden="true">
           <span />
@@ -154,15 +142,15 @@ export function ScanScreen() {
           <span />
         </div>
       </div>
-      <div className="scan-sheet">
-        <div className="split">
-          <button type="button" className="button" onClick={() => setLandscape((value) => !value)}>
-            {landscape ? "Upright card" : "Battlefield"}
-          </button>
-          <p className="muted">{hashed} of {cards.length} prints have a fingerprint</p>
-        </div>
+      <div className="scan-top">
+        <button type="button" className="button scan-chip" onClick={() => setLandscape((value) => !value)}>
+          {landscape ? "Upright card" : "Battlefield"}
+        </button>
+        <p className="scan-count">{hashed} of {cards.length} prints have a fingerprint</p>
+      </div>
+      <div className={preview ? "scan-dock raised" : "scan-dock"}>
         {cameraError ? (
-          <p className="error">
+          <p className="error scan-note">
             {cameraError} <Link href="/catalog">Open the catalog</Link>
           </p>
         ) : (
@@ -171,7 +159,7 @@ export function ScanScreen() {
           </button>
         )}
         {preview ? (
-          <>
+          <div className="scan-sheet">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img className="preview" src={preview} alt="The captured card" />
             {clearMatch && selected ? (
@@ -217,12 +205,12 @@ export function ScanScreen() {
             <button type="button" className="button" onClick={reset}>
               Scan another
             </button>
-          </>
-        ) : (
-          <p className="muted">Put one whole card inside the guides, then capture. A close match is filed for you. Anything less, you confirm.</p>
-        )}
-        {message ? <p className="ok">{message}</p> : null}
-        {error ? <p className="error">{error}</p> : null}
+            {message ? <p className="ok">{message}</p> : null}
+            {error ? <p className="error">{error}</p> : null}
+          </div>
+        ) : !cameraError ? (
+          <p className="scan-note">Put one whole card inside the guides, then capture. A close match is filed for you. Anything less, you confirm.</p>
+        ) : null}
       </div>
     </div>
   );

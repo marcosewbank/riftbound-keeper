@@ -2,48 +2,42 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
 const tabs = [
-  { href: "/", label: "Collection", icon: CollectionIcon },
-  { href: "/catalog", label: "Catalog", icon: CatalogIcon },
-  { href: "/scan", label: "Scan", icon: ScanIcon },
-  { href: "/backup", label: "Backup", icon: BackupIcon },
+  { href: "/", label: "Collection", icon: HomeIcon, className: "tab" },
+  { href: "/scan", label: "Scan", icon: ScanIcon, className: "tab tab-scan" },
+  { href: "/account", label: "Account", icon: PersonIcon, className: "tab" },
 ] as const;
 
 export function Nav() {
   const pathname = usePathname();
-  return (
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const bar = (
     <nav className="tabbar" aria-label="Primary">
       {tabs.map((tab) => {
         const current = tab.href === "/" ? pathname === "/" : pathname.startsWith(tab.href);
         const Icon = tab.icon;
         return (
-          <Link key={tab.href} href={tab.href} className="tab" aria-current={current ? "page" : undefined}>
+          <Link key={tab.href} href={tab.href} className={tab.className} aria-current={current ? "page" : undefined} aria-label={tab.label}>
             <Icon />
-            {tab.label}
           </Link>
         );
       })}
     </nav>
   );
+  // The scan camera is a full-screen layer. The bar is portaled so home and
+  // account stay on top of it on every page.
+  if (!mounted) return bar;
+  return createPortal(bar, document.body);
 }
 
-function CollectionIcon() {
+function HomeIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-      <path d="M4 6.5h7.5V19H6.2A2.2 2.2 0 0 1 4 16.8V6.5Z" />
-      <path d="M20 6.5h-7.5V19h5.3A2.2 2.2 0 0 0 20 16.8V6.5Z" />
-    </svg>
-  );
-}
-
-function CatalogIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-      <rect x="4" y="3.5" width="6.5" height="7" rx="1.2" />
-      <rect x="13.5" y="3.5" width="6.5" height="7" rx="1.2" />
-      <rect x="4" y="13.5" width="6.5" height="7" rx="1.2" />
-      <rect x="13.5" y="13.5" width="6.5" height="7" rx="1.2" />
+      <path d="M4.5 11.2 12 4.8l7.5 6.4V19a1.4 1.4 0 0 1-1.4 1.4h-4.2v-5.2H10.1v5.2H5.9A1.4 1.4 0 0 1 4.5 19v-7.8Z" />
     </svg>
   );
 }
@@ -51,18 +45,17 @@ function CatalogIcon() {
 function ScanIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-      <path d="M8 4H5.5A1.5 1.5 0 0 0 4 5.5V8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M16 20h2.5A1.5 1.5 0 0 0 20 18.5V16" />
-      <circle cx="12" cy="12" r="3" />
+      <path d="M8 4.5H5.8A1.3 1.3 0 0 0 4.5 5.8V8M16 4.5h2.2a1.3 1.3 0 0 1 1.3 1.3V8M8 19.5H5.8a1.3 1.3 0 0 1-1.3-1.3V16M16 19.5h2.2a1.3 1.3 0 0 0 1.3-1.3V16" />
+      <path d="M9 12h6" />
     </svg>
   );
 }
 
-function BackupIcon() {
+function PersonIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-      <path d="M12 4v10" />
-      <path d="m8.5 11.5 3.5 3.5 3.5-3.5" />
-      <path d="M5 18.5h14" />
+      <circle cx="12" cy="8.2" r="3.1" />
+      <path d="M5.6 19.2c1.15-2.9 3.2-4.3 6.4-4.3s5.25 1.4 6.4 4.3" />
     </svg>
   );
 }
