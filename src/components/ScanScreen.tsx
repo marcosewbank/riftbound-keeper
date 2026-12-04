@@ -1,30 +1,50 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { addCollectionCopies } from "@/app/actions/collection";
 import { CardImage } from "@/components/CardImage";
 import { CountStepper } from "@/components/CountStepper";
 import { cards, hashedCardCount } from "@/lib/catalog";
 import { dHashFromRgba } from "@/lib/dhash";
 import { mapCoverCrop, type Box } from "@/lib/frame";
-import { CANDIDATE_COUNT, closenessLabel, isClearMatch, rankByHash, type RankedCard } from "@/lib/match";
+import { CANDIDATE_COUNT, closenessLabel, rankByHash, type RankedCard } from "@/lib/match";
 import { MAX_ADD } from "@/lib/backup";
+
+const GUIDE_KEY = "riftbound-keeper-guide-scale";
+
+function clampGuide(value: number): number {
+  if (!Number.isFinite(value)) return 1;
+  return Math.min(1, Math.max(0.4, value));
+}
+
+function readGuideScale(): number {
+  try {
+    return clampGuide(Number(localStorage.getItem(GUIDE_KEY)));
+  } catch {
+    return 1;
+  }
+}
 
 export function ScanScreen() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const [landscape, setLandscape] = useState(false);
+  const [guideScale, setGuideScale] = useState(1);
   const [cameraError, setCameraError] = useState("");
   const [ready, setReady] = useState(false);
   const [working, setWorking] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [preview, setPreview] = useState("");
   const [candidates, setCandidates] = useState<RankedCard[]>([]);
-  const [clearMatch, setClearMatch] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
-  const [message, setMessage] = useState("");
+  const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    setGuideScale(readGuideScale());
+  }, []);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -63,14 +83,23 @@ export function ScanScreen() {
     };
   }, []);
 
-  function reset() {
+  function rememberGuide(next: number) {
+    const scale = clampGuide(next);
+    setGuideScale(scale);
+    try {
+      localStorage.setItem(GUIDE_KEY, String(scale));
+    } catch {
+      // The frame still changes for this visit when storage is blocked.
+    }
+  }
+
+  function closePanel() {
     setPreview("");
     setCandidates([]);
-    setClearMatch(false);
     setSelectedId(null);
     setQuantity(1);
-    setMessage("");
     setError("");
+    setSaving(false);
   }
 
   async function capture() {
@@ -79,7 +108,7 @@ export function ScanScreen() {
     if (!video || !frame) return;
     setWorking(true);
     setError("");
-    setMessage("");
+    setNotice("");
     const crop = mapCoverCrop(
       { width: video.videoWidth, height: video.videoHeight },
       boxOf(video),
@@ -107,25 +136,26 @@ export function ScanScreen() {
     // and glare outside the guide stay out of the fingerprint. Nothing is uploaded.
     const hash = dHashFromRgba(image.data, image.width, image.height);
     const ranked = rankByHash(hash, cards);
-    const clear = isClearMatch(ranked);
     setPreview(canvas.toDataURL("image/jpeg", 0.72));
     setCandidates(ranked.slice(0, CANDIDATE_COUNT));
-    setClearMatch(clear);
-    setSelectedId(clear ? (ranked[0]?.card.id ?? null) : null);
+    setSelectedId(null);
     setQuantity(1);
     setWorking(false);
   }
 
-  async function addSelected() {
-    if (!selectedId) return;
+  async function confirmSelected() {
+    if (!selectedId || saving) return;
+    setSaving(true);
     setError("");
     const result = await addCollectionCopies(selectedId, quantity);
     if (!result.ok) {
+      setSaving(false);
       setError(result.message);
       return;
     }
     const card = cards.find((item) => item.id === selectedId);
-    setMessage(`Added ${quantity} · ${card?.name ?? selectedId}. You now have ${result.data.count}.`);
+    setNotice(`Added ${quantity} · ${card?.name ?? selectedId}. You now have ${result.data.count}.`);
+    closePanel();
   }
 
   const selected = candidates.find((item) => item.card.id === selectedId) ?? null;
@@ -135,7 +165,12 @@ export function ScanScreen() {
     <div className="scan">
       <div className="stage">
         <video ref={videoRef} playsInline muted autoPlay />
-        <div ref={frameRef} className={landscape ? "frame landscape" : "frame"} aria-hidden="true">
+        <div
+          ref={frameRef}
+          className={landscape ? "frame landscape" : "frame"}
+          style={{ "--guide-scale": String(guideScale) } as CSSProperties}
+          aria-hidden="true"
+        >
           <span />
           <span />
           <span />
@@ -160,34 +195,23 @@ export function ScanScreen() {
         )}
         {preview ? (
           <div className="scan-sheet">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className="preview" src={preview} alt="The captured card" />
-            {clearMatch && selected ? (
-              <p>This looks like {selected.card.name}{selected.card.subtitle ? `, ${selected.card.subtitle}` : ""}.</p>
-            ) : (
-              <p>Not a confident match. Pick the card if you see it.</p>
-            )}
+            <div className="sheet-head">
+              <p>{selected ? selected.card.name : "Pick the card"}</p>
+              <button type="button" className="sheet-close" onClick={closePanel} aria-label="Close without saving">
+                ×
+              </button>
+            </div>
             {selected ? (
               <>
-                <CardImage src={selected.card.image} alt="" sizes="160px" landscape={selected.card.orientation === "landscape"} />
-                <p>
-                  {selected.card.name} · {selected.card.cardCode}
-                </p>
                 <CountStepper label="Copies to add" value={quantity} min={1} max={MAX_ADD} onChange={setQuantity} />
-                <button type="button" className="button primary" onClick={() => void addSelected()}>
-                  Add to collection
+                <button type="button" className="button primary" onClick={() => void confirmSelected()} disabled={saving}>
+                  {saving ? "Saving…" : "Confirm"}
                 </button>
-                {clearMatch ? (
-                  <button type="button" className="button" onClick={() => setSelectedId(null)}>
-                    Choose a different card
-                  </button>
-                ) : null}
               </>
-            ) : null}
-            {!selected || !clearMatch ? (
+            ) : (
               <div className="stack">
                 {candidates.map((item) => (
-                  <button key={item.card.id} type="button" className="candidate" onClick={() => setSelectedId(item.card.id)}>
+                  <button key={item.card.id} type="button" className="candidate" onClick={() => { setSelectedId(item.card.id); setQuantity(1); }}>
                     <CardImage src={item.card.image} alt="" sizes="64px" landscape={item.card.orientation === "landscape"} />
                     <span>
                       <strong>{item.card.name}</strong>
@@ -201,15 +225,27 @@ export function ScanScreen() {
                 ))}
                 {candidates.length === 0 ? <p>No fingerprints are available to compare. Add the card from the catalog.</p> : null}
               </div>
-            ) : null}
-            <button type="button" className="button" onClick={reset}>
-              Scan another
-            </button>
-            {message ? <p className="ok">{message}</p> : null}
+            )}
             {error ? <p className="error">{error}</p> : null}
           </div>
         ) : !cameraError ? (
-          <p className="scan-note">Put one whole card inside the guides, then capture. A close match is filed for you. Anything less, you confirm.</p>
+          <>
+            <label className="guide-size">
+              Frame
+              <input
+                type="range"
+                min={40}
+                max={100}
+                value={Math.round(guideScale * 100)}
+                aria-label="Card guide size"
+                onChange={(event) => rememberGuide(Number(event.target.value) / 100)}
+              />
+            </label>
+            {error ? <p className="error scan-note">{error}</p> : null}
+            <p className="scan-note">
+              {notice || "Size the frame, then slide a card through it. A photo asks you to confirm before it is saved."}
+            </p>
+          </>
         ) : null}
       </div>
     </div>

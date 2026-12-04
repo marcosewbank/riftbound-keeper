@@ -67,6 +67,9 @@ export function CollectionHome() {
     <>
       <PageHeader eyebrow="Riftbound" title="Collection" lede={lede} />
       <div className="panel">
+        <p>
+          <Link className="button" href="/add">Add a card</Link>
+        </p>
         <input
           className="search"
           value={query}
@@ -82,7 +85,7 @@ export function CollectionHome() {
         ) : null}
         {entries && visible.length === 0 ? (
           <p className="status">
-            Nothing filed yet. <Link href="/scan">Scan a card</Link> or pick one from the <Link href="/catalog">catalog</Link>.
+            Nothing filed yet. <Link href="/scan">Scan a card</Link> or <Link href="/add">search the catalog</Link>.
           </p>
         ) : null}
         <ul className="list">
