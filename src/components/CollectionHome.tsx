@@ -30,8 +30,11 @@ export function CollectionHome() {
   const [filters, setFilters] = useState<GalleryFilters>(idleFilters);
   const [openId, setOpenId] = useState<string | null>(null);
   const [pinnedId, setPinnedId] = useState<string | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const [scope, setScope] = useState(userId);
   const pinnedRef = useRef<string | null>(null);
+  const toolsRef = useRef<HTMLDivElement>(null);
   const saveTail = useRef<Record<string, Promise<void>>>({});
   const saveGen = useRef<Record<string, number>>({});
   if (scope !== userId) {
@@ -39,10 +42,33 @@ export function CollectionHome() {
     setEntries(null);
     setMessage("");
     setFilters(idleFilters);
+    setFiltersOpen(false);
+    setCollapsed(false);
     setOpenId(null);
     setPinnedId(null);
     pinnedRef.current = null;
   }
+
+  useEffect(() => {
+    let frame = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const y = window.scrollY;
+        setCollapsed((current) => {
+          if (!current && y > 56) return true;
+          if (current && y < 8) return false;
+          return current;
+        });
+      });
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, []);
 
   useEffect(() => {
     if (!userId) return;
@@ -115,6 +141,17 @@ export function CollectionHome() {
   }, [visible, openId]);
 
   useEffect(() => {
+    if (!filtersOpen) return;
+    function onPointerDown(event: PointerEvent) {
+      const tools = toolsRef.current;
+      if (tools && event.target instanceof Node && tools.contains(event.target)) return;
+      setFiltersOpen(false);
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [filtersOpen]);
+
+  useEffect(() => {
     if (!pinnedId) return;
     const id = pinnedId;
     function onPointerDown(event: PointerEvent) {
@@ -167,6 +204,12 @@ export function CollectionHome() {
     });
   }
 
+  const activeFilters =
+    (filters.name.trim() ? 1 : 0) +
+    (filters.setId !== "all" ? 1 : 0) +
+    (filters.rarity !== "all" ? 1 : 0) +
+    (filters.colors.length > 0 ? 1 : 0) +
+    (filters.might !== "all" ? 1 : 0);
   const copies = owned.reduce((sum, entry) => sum + entry.count, 0);
   const lede = entries
     ? `${owned.length} ${owned.length === 1 ? "card" : "cards"} · ${copies} ${copies === 1 ? "copy" : "copies"}`
@@ -174,11 +217,94 @@ export function CollectionHome() {
 
   return (
     <>
-      <PageHeader eyebrow="Riftbound" title="Collection" lede={lede} />
+      <PageHeader eyebrow="Riftbound" title="Collection" lede={lede} pinned collapsed={collapsed} />
       <div className="panel">
-        <p>
-          <Link className="button" href="/add">Add a card</Link>
-        </p>
+        {owned.length > 0 ? (
+          <div className="collection-tools" ref={toolsRef}>
+            <button
+              type="button"
+              className="button"
+              aria-expanded={filtersOpen}
+              aria-controls="collection-filters"
+              onClick={() => setFiltersOpen((open) => !open)}
+            >
+              {activeFilters > 0 ? `Filters · ${activeFilters}` : "Filters"}
+            </button>
+            <Link className="button" href="/add">Add a card</Link>
+            {filtersOpen ? (
+              <div className="filter-menu" id="collection-filters">
+                <input
+                  className="search"
+                  value={filters.name}
+                  onChange={(event) => setFilters((current) => ({ ...current, name: event.target.value }))}
+                  placeholder="Search by name"
+                  aria-label="Search by name"
+                />
+                <FilterRow label="Set">
+                  <FilterChip pressed={filters.setId === "all"} onClick={() => setFilters((current) => ({ ...current, setId: "all" }))}>
+                    All
+                  </FilterChip>
+                  {facets.sets.map((set) => (
+                    <FilterChip
+                      key={set.id}
+                      pressed={filters.setId === set.id}
+                      onClick={() => setFilters((current) => ({ ...current, setId: set.id }))}
+                    >
+                      {set.name}
+                    </FilterChip>
+                  ))}
+                </FilterRow>
+                <FilterRow label="Rarity">
+                  <FilterChip pressed={filters.rarity === "all"} onClick={() => setFilters((current) => ({ ...current, rarity: "all" }))}>
+                    All
+                  </FilterChip>
+                  {facets.rarities.map((rarity) => (
+                    <FilterChip
+                      key={rarity}
+                      pressed={filters.rarity === rarity}
+                      onClick={() => setFilters((current) => ({ ...current, rarity }))}
+                    >
+                      {rarity}
+                    </FilterChip>
+                  ))}
+                </FilterRow>
+                <FilterRow label="Color">
+                  {facets.colors.map((color) => (
+                    <FilterChip key={color} pressed={filters.colors.includes(color)} onClick={() => toggleColor(color)}>
+                      <span className="color-dot" style={{ background: domainPaint([color]) }} />
+                      {color}
+                    </FilterChip>
+                  ))}
+                </FilterRow>
+                <FilterRow label="Might">
+                  <FilterChip pressed={filters.might === "all"} onClick={() => setFilters((current) => ({ ...current, might: "all" }))}>
+                    All
+                  </FilterChip>
+                  {facets.mights.map((might) => (
+                    <FilterChip
+                      key={might}
+                      pressed={filters.might === might}
+                      onClick={() => setFilters((current) => ({ ...current, might }))}
+                    >
+                      {might}
+                    </FilterChip>
+                  ))}
+                </FilterRow>
+                {activeFilters > 0 ? (
+                  <p>
+                    <button type="button" className="button full" onClick={() => setFilters(idleFilters)}>
+                      Clear filters
+                    </button>
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <p>
+            <Link className="button" href="/add">Add a card</Link>
+          </p>
+        )}
         {message ? (
           <p className="error">
             {message}{" "}
@@ -192,63 +318,6 @@ export function CollectionHome() {
         ) : null}
         {owned.length > 0 ? (
           <>
-            <input
-              className="search"
-              value={filters.name}
-              onChange={(event) => setFilters((current) => ({ ...current, name: event.target.value }))}
-              placeholder="Search by name"
-              aria-label="Search by name"
-            />
-            <FilterRow label="Set">
-              <FilterChip pressed={filters.setId === "all"} onClick={() => setFilters((current) => ({ ...current, setId: "all" }))}>
-                All
-              </FilterChip>
-              {facets.sets.map((set) => (
-                <FilterChip
-                  key={set.id}
-                  pressed={filters.setId === set.id}
-                  onClick={() => setFilters((current) => ({ ...current, setId: set.id }))}
-                >
-                  {set.name}
-                </FilterChip>
-              ))}
-            </FilterRow>
-            <FilterRow label="Rarity">
-              <FilterChip pressed={filters.rarity === "all"} onClick={() => setFilters((current) => ({ ...current, rarity: "all" }))}>
-                All
-              </FilterChip>
-              {facets.rarities.map((rarity) => (
-                <FilterChip
-                  key={rarity}
-                  pressed={filters.rarity === rarity}
-                  onClick={() => setFilters((current) => ({ ...current, rarity }))}
-                >
-                  {rarity}
-                </FilterChip>
-              ))}
-            </FilterRow>
-            <FilterRow label="Color">
-              {facets.colors.map((color) => (
-                <FilterChip key={color} pressed={filters.colors.includes(color)} onClick={() => toggleColor(color)}>
-                  <span className="color-dot" style={{ background: domainPaint([color]) }} />
-                  {color}
-                </FilterChip>
-              ))}
-            </FilterRow>
-            <FilterRow label="Might">
-              <FilterChip pressed={filters.might === "all"} onClick={() => setFilters((current) => ({ ...current, might: "all" }))}>
-                All
-              </FilterChip>
-              {facets.mights.map((might) => (
-                <FilterChip
-                  key={might}
-                  pressed={filters.might === might}
-                  onClick={() => setFilters((current) => ({ ...current, might }))}
-                >
-                  {might}
-                </FilterChip>
-              ))}
-            </FilterRow>
             {visible.length === 0 ? <p className="status">No owned cards match these filters.</p> : null}
             <ul className="gallery">
               {visible.map(({ entry, card }) => {

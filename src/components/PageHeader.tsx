@@ -8,15 +8,20 @@ export function PageHeader({
   eyebrow,
   title,
   lede,
+  pinned = false,
+  collapsed = false,
 }: {
   eyebrow: string;
   title: string;
   lede?: string;
+  pinned?: boolean;
+  collapsed?: boolean;
 }) {
   const { data } = useSession();
   const router = useRouter();
+  const className = ["page-head", pinned ? "pinned" : "", collapsed ? "collapsed" : ""].filter(Boolean).join(" ");
   return (
-    <header className="page-head">
+    <header className={className}>
       <div className="page-head-row">
         <p className="eyebrow">{eyebrow}</p>
         {data?.user ? (
