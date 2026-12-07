@@ -40,12 +40,18 @@ No other services, API keys, or accounts are required. The app sets `trustHost` 
 
 ## Deploy on Vercel
 
-1. Push this repo and import it in Vercel. Framework preset: Next.js. Root directory: the repo root. Build command: `npm run build`.
-2. In the project settings, add `DATABASE_URL` and `AUTH_SECRET` before the first deploy. Leave the values out of git.
-3. Run `npm run db:migrate` once from your machine, with `DATABASE_URL` pointing at that database. The build does not migrate.
-4. Open the deployment on your phone. HTTPS is what lets the camera run.
+Deploys are automatic: every push to `main` goes to production, and every other branch gets a preview.
 
-Do not add a seed step to the Vercel build. The catalog file is already in the repo.
+One-time setup:
+
+1. In Vercel, open the `riftbound-keeper` project → Settings → Git, and connect this GitHub repo. Production branch: `main`.
+2. In Settings → Environment Variables, add `DATABASE_URL` and `AUTH_SECRET` for Production (and Preview if you want previews to work). Leave the values out of git.
+
+On each deploy Vercel runs the `vercel-build` script: `npm run check`, then `npm run db:migrate` (production only), then `next build`. A failing check or migration stops the deploy, and the live site stays on the last good version. The schema is idempotent, so running it on every deploy is safe. Previews do not migrate.
+
+Open the deployment on your phone. HTTPS is what lets the camera run.
+
+Do not add a seed step to the build. The catalog file is already in the repo.
 
 ## Accounts and the collection
 

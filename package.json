@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "vercel-build": "npm run check && if [ \"$VERCEL_ENV\" = production ]; then npm run db:migrate; fi && next build",
     "start": "next start",
     "lint": "eslint",
     "seed": "tsx scripts/seed-catalog.ts",
