@@ -33,7 +33,6 @@ export function CollectionHome() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [scope, setScope] = useState(userId);
-  const pinnedRef = useRef<string | null>(null);
   const toolsRef = useRef<HTMLDivElement>(null);
   const saveTail = useRef<Record<string, Promise<void>>>({});
   const saveGen = useRef<Record<string, number>>({});
@@ -46,7 +45,6 @@ export function CollectionHome() {
     setCollapsed(false);
     setOpenId(null);
     setPinnedId(null);
-    pinnedRef.current = null;
   }
 
   useEffect(() => {
@@ -88,13 +86,11 @@ export function CollectionHome() {
   }, [userId]);
 
   function closeOverlay() {
-    pinnedRef.current = null;
     setPinnedId(null);
     setOpenId(null);
   }
 
   function pin(id: string) {
-    pinnedRef.current = id;
     setPinnedId(id);
     setOpenId(id);
   }
@@ -135,10 +131,8 @@ export function CollectionHome() {
     };
   }, [owned]);
 
-  useEffect(() => {
-    if (!openId) return;
-    if (!visible.some(({ entry }) => entry.id === openId)) closeOverlay();
-  }, [visible, openId]);
+  // The open card was filtered out or removed.
+  if (openId && !visible.some(({ entry }) => entry.id === openId)) closeOverlay();
 
   useEffect(() => {
     if (!filtersOpen) return;
@@ -157,7 +151,6 @@ export function CollectionHome() {
     function onPointerDown(event: PointerEvent) {
       const tile = document.querySelector(`[data-gallery="${CSS.escape(id)}"]`);
       if (tile && event.target instanceof Node && tile.contains(event.target)) return;
-      pinnedRef.current = null;
       setPinnedId(null);
       setOpenId(null);
     }
@@ -217,20 +210,32 @@ export function CollectionHome() {
 
   return (
     <>
-      <PageHeader eyebrow="Riftbound" title="Collection" lede={lede} pinned collapsed={collapsed} />
-      <div className="panel">
-        {owned.length > 0 ? (
-          <div className="collection-tools" ref={toolsRef}>
+      <PageHeader
+        eyebrow="Riftbound"
+        title="Collection"
+        lede={lede}
+        pinned
+        collapsed={collapsed}
+        actions={
+          <div className="page-head-actions" ref={toolsRef}>
             <button
               type="button"
               className="button"
+              aria-label="Filters"
+              title="Filters"
               aria-expanded={filtersOpen}
               aria-controls="collection-filters"
               onClick={() => setFiltersOpen((open) => !open)}
             >
-              {activeFilters > 0 ? `Filters · ${activeFilters}` : "Filters"}
+              <FilterIcon />
+              {activeFilters > 0 ? <span className="head-dot" /> : null}
             </button>
-            <Link className="button" href="/add">Add a card</Link>
+            <Link className="button" href="/catalog" aria-label="Catalog" title="Catalog">
+              <GridIcon />
+            </Link>
+            <Link className="button" href="/add" aria-label="Add a card" title="Add a card">
+              <PlusIcon />
+            </Link>
             {filtersOpen ? (
               <div className="filter-menu" id="collection-filters">
                 <input
@@ -296,15 +301,13 @@ export function CollectionHome() {
                       Clear filters
                     </button>
                   </p>
-                ) : null}
-              </div>
-            ) : null}
+              ) : null}
+            </div>
+          ) : null}
           </div>
-        ) : (
-          <p>
-            <Link className="button" href="/add">Add a card</Link>
-          </p>
-        )}
+        }
+      />
+      <div className="panel">
         {message ? (
           <p className="error">
             {message}{" "}
@@ -313,7 +316,7 @@ export function CollectionHome() {
         ) : null}
         {entries && owned.length === 0 ? (
           <p className="status">
-            Nothing filed yet. <Link href="/scan">Scan a card</Link> or <Link href="/add">search the catalog</Link>.
+            Nothing filed yet. <Link href="/scan">Scan a card</Link>, <Link href="/add">add one by name</Link>, or <Link href="/catalog">browse the catalog</Link>.
           </p>
         ) : null}
         {owned.length > 0 ? (
@@ -329,11 +332,11 @@ export function CollectionHome() {
                     className={open ? "gallery-tile open" : "gallery-tile"}
                     data-gallery={entry.id}
                     onMouseEnter={() => {
-                      if (pinnedRef.current) return;
+                      if (pinnedId) return;
                       setOpenId(entry.id);
                     }}
                     onMouseLeave={() => {
-                      if (pinnedRef.current === entry.id) return;
+                      if (pinnedId === entry.id) return;
                       setOpenId((current) => (current === entry.id ? null : current));
                     }}
                   >
@@ -387,6 +390,33 @@ function FilterRow({ label, children }: { label: string; children: ReactNode }) 
         {children}
       </div>
     </div>
+  );
+}
+
+function FilterIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path d="M4.5 5.5h15l-5.4 6.4v6.2l-4.2 1.6v-7.8L4.5 5.5Z" />
+    </svg>
+  );
+}
+
+function GridIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <rect x="4" y="4" width="6.5" height="6.5" rx="1.2" />
+      <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2" />
+      <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2" />
+      <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.2" />
+    </svg>
+  );
+}
+
+function PlusIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path d="M12 5.5v13M5.5 12h13" />
+    </svg>
   );
 }
 

@@ -2,19 +2,19 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { useMounted } from "@/lib/use-mounted";
 
 const tabs = [
   { href: "/", label: "Collection", icon: HomeIcon, className: "tab" },
+  { href: "/catalog", label: "Catalog", icon: CatalogIcon, className: "tab" },
   { href: "/scan", label: "Scan", icon: ScanIcon, className: "tab tab-scan" },
-  { href: "/account", label: "Account", icon: PersonIcon, className: "tab" },
+  { href: "/decks", label: "Decks", icon: DecksIcon, className: "tab" },
 ] as const;
 
 export function Nav() {
   const pathname = usePathname();
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const mounted = useMounted();
   const bar = (
     <nav className="tabbar" aria-label="Primary">
       {tabs.map((tab) => {
@@ -42,8 +42,8 @@ export function Nav() {
       })}
     </nav>
   );
-  // The scan camera is a full-screen layer. The bar is portaled so home and
-  // account stay on top of it on every page.
+  // The scan camera is a full-screen layer. The bar is portaled so it stays
+  // on top of that camera.
   if (!mounted) return bar;
   return createPortal(bar, document.body);
 }
@@ -56,20 +56,31 @@ function HomeIcon() {
   );
 }
 
+function CatalogIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <rect x="4" y="4" width="6.5" height="6.5" rx="1.2" />
+      <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2" />
+      <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2" />
+      <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.2" />
+    </svg>
+  );
+}
+
+function DecksIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path d="M8.2 5.2h10.2a1.2 1.2 0 0 1 1.2 1.2V16" />
+      <rect x="4.4" y="7.4" width="12.2" height="12" rx="1.4" />
+    </svg>
+  );
+}
+
 function ScanIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
       <path d="M8 4.5H5.8A1.3 1.3 0 0 0 4.5 5.8V8M16 4.5h2.2a1.3 1.3 0 0 1 1.3 1.3V8M8 19.5H5.8a1.3 1.3 0 0 1-1.3-1.3V16M16 19.5h2.2a1.3 1.3 0 0 0 1.3-1.3V16" />
       <path d="M9 12h6" />
-    </svg>
-  );
-}
-
-function PersonIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-      <circle cx="12" cy="8.2" r="3.1" />
-      <path d="M5.6 19.2c1.15-2.9 3.2-4.3 6.4-4.3s5.25 1.4 6.4 4.3" />
     </svg>
   );
 }

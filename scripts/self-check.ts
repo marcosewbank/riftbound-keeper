@@ -3,7 +3,9 @@ import { clampCrop, mapContainCrop, mapCoverCrop } from "../src/lib/frame";
 import { resizeCardGuide } from "../src/lib/guide";
 import { isClearMatch, rankByHash } from "../src/lib/match";
 import { parseBackup } from "../src/lib/backup";
+import { accessFor } from "../src/lib/access";
 import { cardMatchesFilters } from "../src/lib/collection-filters";
+import { compareDeck, comparisonSummary, neededCards, neededText, parseDeckList, type DeckCardRef } from "../src/lib/deck";
 import type { Card } from "../src/lib/types";
 
 export function assertDHashSamples(): void {
@@ -142,7 +144,17 @@ export function assertDHashSamples(): void {
 
   const fury: Card = { ...base, id: "fury", name: "Smite", hash: null, domains: ["Fury"], might: "2", rarity: "Common", set: { id: "UNL", name: "Unleashed" } };
   const both: Card = { ...base, id: "both", name: "Twin", hash: null, domains: ["Fury", "Calm"], might: "5", rarity: "Rare", set: { id: "OGN", name: "Origins" } };
-  const spell: Card = { ...base, id: "spell", name: "Quiet", hash: null, subtitle: "Smite", domains: ["Mind"], might: null, rarity: "Uncommon" };
+  const spell: Card = {
+    ...base,
+    id: "spell",
+    name: "Quiet",
+    hash: null,
+    subtitle: "Smite",
+    domains: ["Mind"],
+    might: null,
+    rarity: "Uncommon",
+    rulesText: "Assault. Hidden.",
+  };
   const open = { name: "", setId: "all", rarity: "all", colors: [] as string[], might: "all" };
   if (!cardMatchesFilters(fury, open) || !cardMatchesFilters(spell, open)) throw new Error("An open gallery should keep every owned card");
   if (cardMatchesFilters(spell, { ...open, name: "smit" })) throw new Error("Name search should ignore the subtitle");
@@ -155,9 +167,134 @@ export function assertDHashSamples(): void {
     throw new Error("Might filter should match that number only");
   }
   if (cardMatchesFilters(fury, { ...open, setId: "OGN", rarity: "Rare" })) throw new Error("Set and rarity should both have to match");
+  if (!cardMatchesFilters(spell, { ...open, rules: "hidden" }) || !cardMatchesFilters(spell, { ...open, rules: "assault" })) {
+    throw new Error("Rules search should match effect text");
+  }
+  if (cardMatchesFilters(fury, { ...open, rules: "hidden" }) || cardMatchesFilters(spell, { ...open, name: "hidden" })) {
+    throw new Error("Rules search should stay off the card name");
+  }
+  if (!cardMatchesFilters(spell, { ...open, query: "hidden" }) || !cardMatchesFilters(fury, { ...open, query: "smi" })) {
+    throw new Error("Catalog search should match rules text and the card name");
+  }
+  if (cardMatchesFilters(fury, { ...open, query: "hidden" }) || cardMatchesFilters(spell, { ...open, query: "smit" })) {
+    throw new Error("Catalog search should ignore a subtitle and unrelated cards");
+  }
+  const champion: Card = { ...base, id: "champ", name: "Hero", hash: null, type: "Champion Unit" };
+  const legend: Card = { ...base, id: "legend", name: "Story", hash: null, type: "Legend" };
+  const plainSpell: Card = { ...spell, type: "Spell" };
+  if (!cardMatchesFilters(plainSpell, { ...open, type: "spell" }) || cardMatchesFilters(fury, { ...open, type: "spell" })) {
+    throw new Error("Spell filter should keep spells");
+  }
+  if (!cardMatchesFilters(fury, { ...open, type: "unit" }) || !cardMatchesFilters(champion, { ...open, type: "unit" })) {
+    throw new Error("Unit filter should keep units, including champion units");
+  }
+  if (!cardMatchesFilters(champion, { ...open, type: "champion" }) || cardMatchesFilters(fury, { ...open, type: "champion" })) {
+    throw new Error("Champion filter should keep champion cards");
+  }
+  if (!cardMatchesFilters(legend, { ...open, type: "legend" }) || cardMatchesFilters(champion, { ...open, type: "legend" })) {
+    throw new Error("Legend filter should keep legends");
+  }
+}
+
+function assertDecks(): void {
+  if (accessFor("/decks", false) !== "login") throw new Error("Decks stay behind sign-in");
+  if (accessFor("/decks/share/abc", false) !== "allow") throw new Error("A shared deck link should open without an account");
+  if (accessFor("/catalog", false) !== "allow") throw new Error("The catalog stays public");
+
+  const catalog: DeckCardRef[] = [
+    { id: "legend-1", name: "Unforgiven", subtitle: null, cardCode: "OGN-259/298", type: "Legend", collectorNumber: 259, setId: "OGN" },
+    { id: "legend-2", name: "Unforgiven", subtitle: null, cardCode: "OGN-305/298", type: "Legend", collectorNumber: 305, setId: "OGN" },
+    { id: "champ", name: "Yasuo", subtitle: "Windrider", cardCode: "OGN-205/298", type: "Champion Unit", collectorNumber: 205, setId: "OGN" },
+    { id: "champ-alt", name: "Yasuo", subtitle: "Windrider", cardCode: "OGN-205a/298", type: "Champion Unit", collectorNumber: 205, setId: "OGN" },
+    { id: "rune-a", name: "Fury Rune", subtitle: null, cardCode: "OGN-007/298", type: "Basic Rune", collectorNumber: 7, setId: "OGN" },
+    { id: "rune-b", name: "Fury Rune", subtitle: null, cardCode: "OGN-007a/298", type: "Basic Rune", collectorNumber: 7, setId: "OGN" },
+    { id: "spell", name: "Charm", subtitle: null, cardCode: "OGN-010/298", type: "Spell", collectorNumber: 10, setId: "OGN" },
+    { id: "field", name: "The Grand Plaza", subtitle: null, cardCode: "OGN-280/298", type: "Battlefield", collectorNumber: 280, setId: "OGN" },
+    { id: "token", name: "Recruit", subtitle: null, cardCode: "OGN-271/298", type: "Token Unit", collectorNumber: 271, setId: "OGN" },
+  ];
+  const draft = parseDeckList(
+    [
+      "Legend:",
+      "1 Yasuo, Unforgiven",
+      "Champion:",
+      "1 Yasuo, Windrider",
+      "MainDeck:",
+      "3 Charm",
+      "Sideboard:",
+      "1 Charm",
+      "Runes:",
+      "6 Fury Rune",
+      "Battlefields:",
+      "1 The Grand Plaza",
+      "Tokens:",
+      "1 Recruit",
+    ].join("\n"),
+    catalog,
+  );
+  if (draft.sections.legend[0]?.cardId !== "legend-1") throw new Error("A legend line should keep the legend card");
+  if (draft.sections.champion[0]?.cardId !== "champ") throw new Error("Champion import should skip the alternate art");
+  if (draft.sections.deck[0]?.count !== 3 || draft.sections.runes[0]?.cardId !== "rune-a") {
+    throw new Error("Deck import should fill the main deck and the base rune");
+  }
+  if (draft.sections.sideboard[0]?.cardId !== "spell" || draft.sections.battlefields[0]?.cardId !== "field" || draft.sections.tokens[0]?.cardId !== "token") {
+    throw new Error("Sideboard, battlefields, and tokens should each keep their cards");
+  }
+  const compared = compareDeck(
+    draft.sections,
+    [
+      { id: "rune-b", count: 6 },
+      { id: "spell", count: 3 },
+    ],
+    catalog,
+  );
+  if (compared.runes[0]?.status !== "have" || compared.runes[0]?.short !== 0) {
+    throw new Error("Runes are treated as owned and are never needed");
+  }
+  const bareRunes = compareDeck(draft.sections, [], catalog);
+  if (bareRunes.runes[0]?.status !== "have" || bareRunes.runes[0]?.short !== 0) {
+    throw new Error("A player with no runes in the collection still has every rune");
+  }
+  const rift = parseDeckList(
+    ["Legend:", "1 Reksai, Void Burrower", "Rune Pool:", "6 Fury Rune"].join("\n"),
+    [
+      ...catalog,
+      { id: "void", name: "Void Burrower", subtitle: null, cardCode: "SFD-187/221", type: "Legend", collectorNumber: 187, setId: "SFD" },
+      { id: "reksai", name: "Rek'Sai", subtitle: "Breacher", cardCode: "SFD-029/221", type: "Champion Unit", collectorNumber: 29, setId: "SFD" },
+    ],
+  );
+  if (rift.sections.legend[0]?.cardId !== "void" || rift.sections.runes[0]?.cardId !== "rune-a" || rift.sections.runes[0]?.count !== 6) {
+    throw new Error("Rune Pool and a name without an apostrophe should import");
+  }
+  if (compared.deck[0]?.status !== "have" || compared.sideboard[0]?.status !== "need" || compared.sideboard[0]?.short !== 1) {
+    throw new Error("Owned copies should cover the main deck before the sideboard");
+  }
+  if (compared.champion[0]?.status !== "need") throw new Error("A missing champion should be marked as needed");
+  const summary = comparisonSummary(compared);
+  if (summary.owned !== 9 || summary.needed !== 5) {
+    throw new Error(`Comparison totals were ${summary.owned} owned and ${summary.needed} needed`);
+  }
+  const needed = neededCards(compared);
+  if (needed.reduce((sum, row) => sum + row.count, 0) !== summary.needed) {
+    throw new Error("The export list should hold every missing copy");
+  }
+  if (!neededText(needed, catalog).includes("1 Yasuo, Windrider (OGN-205/298)")) {
+    throw new Error("The text export should name each missing card with its code");
+  }
+  let rejected = false;
+  try {
+    parseDeckList("MainDeck:\n1 Not A Card", catalog);
+  } catch {
+    rejected = true;
+  }
+  if (!rejected) throw new Error("An unknown card should not import");
+  const bulk = parseDeckList("3 Charm\nRunes:\n6 Fury Rune", catalog, "sideboard");
+  if (bulk.sections.sideboard[0]?.count !== 3 || bulk.sections.runes[0]?.count !== 6) {
+    throw new Error("Lines before a header should go to the chosen section");
+  }
 }
 
 if (process.argv[1]?.includes("self-check")) {
   assertDHashSamples();
+  assertDecks();
   console.log("self-check ok");
 }

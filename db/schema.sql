@@ -13,3 +13,15 @@ CREATE TABLE IF NOT EXISTS collections (
   storage_note TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (user_id, card_id)
 );
+
+CREATE TABLE IF NOT EXISTS decks (
+  id TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  share_id TEXT NOT NULL UNIQUE,
+  sections JSONB NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS decks_owner_idx ON decks (owner_id);

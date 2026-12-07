@@ -8,7 +8,12 @@ async function main(): Promise<void> {
     throw new Error("DATABASE_URL is not set. Add it to the environment, then run this again.");
   }
   const schema = await readFile(path.join(process.cwd(), "db", "schema.sql"), "utf8");
-  const pool = new Pool({ connectionString, max: 1 });
+  const local = /@(localhost|127\.0\.0\.1)(?::|\/|\?|$)/.test(connectionString);
+  const pool = new Pool({
+    connectionString,
+    max: 1,
+    ssl: local ? undefined : { rejectUnauthorized: false },
+  });
   try {
     await pool.query(schema);
   } finally {

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { addCollectionCopies } from "@/app/actions/collection";
+import { addCollectionCopies, loadEntry } from "@/app/actions/collection";
 import { CardImage } from "@/components/CardImage";
 import { CountStepper } from "@/components/CountStepper";
 import { SelectedCardHeading } from "@/components/SelectedCardHeading";
@@ -54,6 +54,9 @@ export function ScanScreen() {
   const [candidates, setCandidates] = useState<RankedCard[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
+  const [ownedCount, setOwnedCount] = useState<number | null>(null);
+  const [quantityReady, setQuantityReady] = useState(false);
+  const quantityRequest = useRef(0);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
@@ -170,12 +173,34 @@ export function ScanScreen() {
   }
 
   function closePanel() {
+    quantityRequest.current += 1;
     setPreview("");
     setCandidates([]);
     setSelectedId(null);
     setQuantity(1);
+    setOwnedCount(null);
+    setQuantityReady(false);
     setError("");
     setSaving(false);
+  }
+
+  function chooseCandidate(id: string) {
+    const request = ++quantityRequest.current;
+    setSelectedId(id);
+    setOwnedCount(null);
+    setQuantity(1);
+    setQuantityReady(false);
+    setError("");
+    void loadEntry(id).then((result) => {
+      if (quantityRequest.current !== request) return;
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      setOwnedCount(result.data.entry?.count ?? 0);
+      setQuantity(1);
+      setQuantityReady(true);
+    });
   }
 
   async function capture() {
@@ -214,13 +239,16 @@ export function ScanScreen() {
     const ranked = rankByHash(hash, cards);
     setPreview(canvas.toDataURL("image/jpeg", 0.72));
     setCandidates(ranked.slice(0, CANDIDATE_COUNT));
+    quantityRequest.current += 1;
     setSelectedId(null);
     setQuantity(1);
+    setOwnedCount(null);
+    setQuantityReady(false);
     setWorking(false);
   }
 
   async function confirmSelected() {
-    if (!selectedId || saving) return;
+    if (!selectedId || saving || !quantityReady) return;
     setSaving(true);
     setError("");
     const result = await addCollectionCopies(selectedId, quantity);
@@ -235,7 +263,9 @@ export function ScanScreen() {
   }
 
   const captureRef = useRef(capture);
-  captureRef.current = capture;
+  useEffect(() => {
+    captureRef.current = capture;
+  });
   useEffect(() => {
     const onCapture = () => {
       void captureRef.current();
@@ -311,15 +341,23 @@ export function ScanScreen() {
             </div>
             {selected ? (
               <>
-                <CountStepper label="Copies to add" value={quantity} min={1} max={MAX_ADD} onChange={setQuantity} />
-                <button type="button" className="button primary" onClick={() => void confirmSelected()} disabled={saving}>
+                {quantityReady && ownedCount !== null ? (
+                  <>
+                    <p className="owned-line">You have {ownedCount}</p>
+                    <p className="sheet-label">Copies to add</p>
+                    <CountStepper label="Copies to add" value={quantity} min={1} max={MAX_ADD} onChange={setQuantity} />
+                  </>
+                ) : (
+                  <p className="muted">Checking your copies…</p>
+                )}
+                <button type="button" className="button primary" onClick={() => void confirmSelected()} disabled={saving || !quantityReady}>
                   {saving ? "Saving…" : "Confirm"}
                 </button>
               </>
             ) : (
               <div className="stack">
                 {candidates.map((item) => (
-                  <button key={item.card.id} type="button" className="candidate" onClick={() => { setSelectedId(item.card.id); setQuantity(1); }}>
+                  <button key={item.card.id} type="button" className="candidate" onClick={() => chooseCandidate(item.card.id)}>
                     <CardImage src={item.card.image} alt="" sizes="64px" landscape={item.card.orientation === "landscape"} />
                     <span>
                       <strong>{item.card.name}</strong>
