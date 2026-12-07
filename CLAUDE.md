@@ -4,6 +4,12 @@
 
 Phone-first collection tracker for the Riftbound card game. Next.js 16 App Router, React 19, Postgres (`pg`, Neon), Auth.js v5 credentials. Deployed on Vercel. README.md has setup, env vars and how scanning works.
 
+## Docs
+
+- `docs/features.md` — read first to find the files for a feature, instead of exploring.
+- `docs/dev-guide.md` — read before adding a feature, a table or a route.
+- Never read `data/catalog.json` whole.
+
 ## Commands
 
 - `npm run dev` — local server (http://localhost:3000; camera works only on localhost or HTTPS)

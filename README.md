@@ -55,10 +55,11 @@ Do not add a seed step to the build. The catalog file is already in the repo.
 
 ## Accounts and the collection
 
-`npm run db:migrate` creates two tables from `db/schema.sql`:
+`npm run db:migrate` creates three tables from `db/schema.sql`:
 
 - `users` — id, email, name, password hash. Auth.js uses an email and password on this table. The session is a signed cookie, not a row in an Auth.js session table.
 - `collections` — `user_id`, `card_id`, `count`, `storage_note`. A missing row means you own zero copies and have no note.
+- `decks` — owner, name, share link id, and the card sections as JSON.
 
 Signing out, or using another browser, shows the same collection after you sign in again. Nothing about the collection is kept in IndexedDB.
 

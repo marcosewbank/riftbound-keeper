@@ -1,3 +1,4 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { DHASH_BITS, dHashFromRgba, hammingHex } from "../src/lib/dhash";
 import { clampCrop, mapContainCrop, mapCoverCrop } from "../src/lib/frame";
 import { resizeCardGuide } from "../src/lib/guide";
@@ -293,8 +294,20 @@ function assertDecks(): void {
   }
 }
 
+export function assertDocs(): void {
+  const doc = readFileSync("docs/features.md", "utf8");
+  const files = (readdirSync("src", { recursive: true }) as string[])
+    .map((file) => `src/${file}`)
+    .filter((file) => /^src\/(app\/.*page\.tsx|app\/actions\/.*\.ts|components\/.*\.tsx|lib\/.*\.ts)$/.test(file));
+  const unlisted = files.filter((file) => !doc.includes(`\`${file}\``));
+  if (unlisted.length) throw new Error(`Add to docs/features.md: ${unlisted.join(", ")}`);
+  const stale = [...doc.matchAll(/`(src\/[^`]+)`/g)].map((match) => match[1]).filter((file) => !existsSync(file));
+  if (stale.length) throw new Error(`docs/features.md names missing files: ${stale.join(", ")}`);
+}
+
 if (process.argv[1]?.includes("self-check")) {
   assertDHashSamples();
   assertDecks();
+  assertDocs();
   console.log("self-check ok");
 }
